@@ -15,6 +15,7 @@ const FILES_TO_COPY = [
   path.join('assets', 'logo.svg'),
   path.join('sidecars', 'daemon', 'sidecar.json'),
   path.join('sidecars', 'daemon', 'main.mjs'),
+  path.join('sidecars', 'daemon', 'config-store.mjs'),
   path.join('sidecars', 'daemon', 'quota-client.mjs'),
   path.join('sidecars', 'daemon', 'cdp-client.mjs'),
 ];

@@ -4,15 +4,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QuotaClient } from './quota-client.mjs';
 import { discoverActivePort, listCdpPages, isEligibleTarget, CdpPageSession } from './cdp-client.mjs';
+import { loadConfig, saveConfig } from './config-store.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const WIDGET_JS_PATH = path.join(PLUGIN_ROOT, 'widget.js');
+const CONFIG_PATH = path.join(PLUGIN_ROOT, 'config.json');
 const PID_FILE = path.join(PLUGIN_ROOT, 'daemon.pid');
 const LOG_FILE = path.join(PLUGIN_ROOT, 'daemon.log');
 
-const POLL_MS = 180_000; // 3 minutes
 const ATTACH_MS = 4_000;
 const BINDING_NAME = '__agQuotaWidgetRpc';
 
@@ -29,7 +30,6 @@ function acquirePidLock() {
     if (Number.isInteger(oldPid) && oldPid > 0 && oldPid !== process.pid) {
       try {
         process.kill(oldPid, 0);
-        // Existing daemon is still alive; replace it cleanly
         process.kill(oldPid, 'SIGTERM');
       } catch {}
     }
@@ -47,10 +47,12 @@ function releasePidLock() {
 }
 
 const quotaClient = new QuotaClient();
-const sessions = new Map(); // targetId -> { session, url }
+const sessions = new Map();
+let currentConfig = loadConfig(CONFIG_PATH);
 let latestSnapshot = null;
 let widgetSourceCache = '';
 let widgetMtimeMs = 0;
+let pollTimer = null;
 let shuttingDown = false;
 
 function readWidgetSource() {
@@ -66,12 +68,27 @@ function readWidgetSource() {
   return { src: widgetSourceCache, changed };
 }
 
+async function pushConfigToSession(session, config) {
+  if (!config || session.closed) return;
+  try {
+    await session.evaluate(`window.__agQuotaWidget?.setConfig?.(${JSON.stringify(config)});`);
+  } catch {}
+}
+
+async function pushSnapshotToSession(session, snapshot) {
+  if (!snapshot || session.closed) return;
+  try {
+    await session.evaluate(`window.__agQuotaWidget?.update?.(${JSON.stringify(snapshot)});`);
+  } catch {}
+}
+
 async function injectIntoSession(session, label = '') {
   if (session.closed) return;
   const { src } = readWidgetSource();
   if (!src) return;
   try {
     await session.evaluate(src);
+    await pushConfigToSession(session, currentConfig);
     if (latestSnapshot) {
       await pushSnapshotToSession(session, latestSnapshot);
     }
@@ -79,12 +96,11 @@ async function injectIntoSession(session, label = '') {
   } catch {}
 }
 
-async function pushSnapshotToSession(session, snapshot) {
-  if (!snapshot || session.closed) return;
-  try {
-    const json = JSON.stringify(snapshot);
-    await session.evaluate(`window.__agQuotaWidget?.update?.(${json});`);
-  } catch {}
+async function broadcastConfig(config) {
+  currentConfig = config;
+  for (const entry of sessions.values()) {
+    await pushConfigToSession(entry.session, config);
+  }
 }
 
 async function broadcastSnapshot(snapshot) {
@@ -100,6 +116,18 @@ async function refreshAndBroadcast({ force = false } = {}) {
   return snap;
 }
 
+function resetPollTimer() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  if (currentConfig.pollIntervalMs > 0) {
+    pollTimer = setInterval(() => {
+      void refreshAndBroadcast({ force: true });
+    }, currentConfig.pollIntervalMs);
+  }
+}
+
 async function attachTarget(target) {
   if (sessions.has(target.id) || shuttingDown) return;
   let reinjectTimer = null;
@@ -110,6 +138,11 @@ async function attachTarget(target) {
       try { payload = JSON.parse(params.payload || '{}'); } catch {}
       if (payload?.action === 'refresh') {
         void refreshAndBroadcast({ force: true });
+      } else if (payload?.action === 'setConfig' && payload?.config) {
+        const next = saveConfig(CONFIG_PATH, { ...currentConfig, ...payload.config });
+        resetPollTimer();
+        void broadcastConfig(next);
+        log(`Updated config: ${JSON.stringify(next)}`);
       }
     },
     onContextCreated: (params) => {
@@ -174,6 +207,7 @@ async function syncWindows() {
 function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
+  if (pollTimer) clearInterval(pollTimer);
   for (const entry of sessions.values()) {
     try {
       void entry.session.evaluate('window.__agQuotaWidget?.destroy?.();');
@@ -186,13 +220,13 @@ function shutdown() {
 }
 
 acquirePidLock();
-log(`Quota Sidebar Widget daemon started (pid=${process.pid})`);
+log(`Quota Sidebar Widget daemon started (pid=${process.pid}, pollMs=${currentConfig.pollIntervalMs})`);
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
+resetPollTimer();
 void syncWindows();
 void refreshAndBroadcast({ force: true });
 
 setInterval(() => { void syncWindows(); }, ATTACH_MS);
-setInterval(() => { void refreshAndBroadcast({ force: true }); }, POLL_MS);

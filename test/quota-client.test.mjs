@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { parseAgyUsageOutput } from '../sidecars/daemon/quota-client.mjs';
 import { isEligibleTarget } from '../sidecars/daemon/cdp-client.mjs';
+import { normalizeConfig, saveConfig, loadConfig, DEFAULT_CONFIG } from '../sidecars/daemon/config-store.mjs';
 
 test('parseAgyUsageOutput parses command.data.groups with weekly and 5h buckets', () => {
   const sample = JSON.stringify({
@@ -49,4 +53,14 @@ test('isEligibleTarget filters out devtools and plugin frames', () => {
   assert.equal(isEligibleTarget({ type: 'page', url: 'vscode-file://vscode-app/index.html', webSocketDebuggerUrl: 'ws://127.0.0.1/1' }), true);
   assert.equal(isEligibleTarget({ type: 'page', url: 'devtools://devtools/bundled/inspector.html', webSocketDebuggerUrl: 'ws://127.0.0.1/2' }), false);
   assert.equal(isEligibleTarget({ type: 'page', url: 'plugin://swarm/index.html', webSocketDebuggerUrl: 'ws://127.0.0.1/3' }), false);
+  assert.equal(isEligibleTarget({ type: 'page', url: 'data:text/html,hi', webSocketDebuggerUrl: 'ws://127.0.0.1/4' }), false);
+});
+
+test('config-store normalizes, saves, and loads settings safely', () => {
+  assert.deepEqual(normalizeConfig({ pollIntervalMs: 999, language: 'fr', theme: 'nope' }), DEFAULT_CONFIG);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aqw-cfg-'));
+  const cfgPath = path.join(tmpDir, 'config.json');
+  saveConfig(cfgPath, { pollIntervalMs: 60000, language: 'en', theme: 'dark' });
+  assert.deepEqual(loadConfig(cfgPath), { pollIntervalMs: 60000, language: 'en', theme: 'dark' });
+  fs.rmSync(tmpDir, { recursive: true, force: true });
 });
