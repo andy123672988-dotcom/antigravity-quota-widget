@@ -1,26 +1,30 @@
 # Antigravity Quota Sidebar Widget
 
-一个轻量级 Antigravity 插件：通过官方 `agy usage --json` 查询当前账号的 **5 小时额度** 与 **每周额度（Weekly）**，并将小卡片显示在 Antigravity 左侧栏底部**「设置 / Settings」**按钮正上方。
+A lightweight Antigravity plugin that queries your **5-hour** and **weekly** model quota pools via the official `agy usage --json` CLI and displays a compact status card directly above the sidebar **Settings / 设置** button.
 
-## 特性
+一个轻量级 Antigravity 插件：通过官方 `agy usage --json` 查询当前账号的 **5 小时额度** 与 **每周额度（Weekly）**，并将小卡片直接显示在 Antigravity 左侧栏底部**「设置 / Settings」**按钮正上方。
 
-- **零额外 OAuth 配置**：直接调用本机 `agy usage --json` 获取最新配额快照（支持 Gemini、Claude / GPT 等模型池）。
-- **左侧栏原生位置**：Shadow DOM 隔离样式，紧贴左侧栏底部「设置」按钮上方显示，自适应深浅主题。
-- **自动重注与手动刷新**：支持页面重载（`Reload Window`）后自动重新注入，支持每 3 分钟自动轮询及点击卡片右上角按钮立即刷新。
-- **紧凑 / 展开模式**：支持一键切换紧凑/展开视图，状态持久化保存。
+![Antigravity Quota Sidebar Widget](assets/preview.svg)
 
-## 前置条件
+## Features / 特性
 
-1. **Node.js >= 22**（使用内置 `WebSocket` 与 `node:test`）
-2. **Antigravity CLI (`agy`)** 已安装并登录：
-   - Windows 可通过 WinGet 安装：
+- **Zero Extra OAuth Setup / 零额外 OAuth 配置**: Uses your local `agy usage --json` session directly (supports Gemini, Claude / GPT pools).
+- **Native Sidebar Placement / 左侧栏原生位置**: Shadow DOM isolated styling anchored right above the sidebar Settings button, with automatic light/dark theme adaptation.
+- **Auto Re-injection & Manual Refresh / 自动重注与手动刷新**: Automatically re-injects on `Reload Window`, polls every 3 minutes, and supports instant manual refresh via the card's refresh button.
+- **Compact / Expanded Toggle / 紧凑与展开切换**: One-click toggle between compact and detailed ETA views, persisted in `localStorage`.
+
+## Prerequisites / 前置条件
+
+1. **Node.js >= 22** (uses built-in `WebSocket` and `node:test`)
+2. **Antigravity CLI (`agy`)** installed and signed in / 已安装并登录：
+   - Windows (WinGet):
      ```powershell
      winget install --id Google.AntigravityCLI --exact
      ```
-   - 运行 `agy usage --json` 确认能正常输出配额 JSON。
-3. **Antigravity 开启了 CDP 调试端口**（写入 `%APPDATA%\Antigravity\DevToolsActivePort`）。
+   - Verify with / 验证命令：`agy usage --json`
+3. **Antigravity CDP debugging port enabled / 已开启 CDP 调试端口** (writes `%APPDATA%\Antigravity\DevToolsActivePort`).
 
-## 安装方法
+## Installation / 安装方法
 
 ```bash
 git clone https://github.com/andy123672988-dotcom/antigravity-quota-widget.git
@@ -28,16 +32,21 @@ cd antigravity-quota-widget
 npm run install:plugin
 ```
 
+Restart Antigravity after installation to activate the plugin.
 安装完成后重启 Antigravity 即可生效。
 
-## 卸载
+## Uninstall / 卸载
 
 ```bash
 npm run uninstall:plugin
 ```
 
-## 测试
+## Tests / 测试
 
 ```bash
 npm test
 ```
+
+## License
+
+MIT
