@@ -1,0 +1,7 @@
+{
+  "name": "antigravity-quota-widget",
+  "displayName": "Quota Sidebar Widget",
+  "description": "Displays Antigravity 5-hour and weekly model quota pools above the sidebar Settings button using agy usage.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg"
+}

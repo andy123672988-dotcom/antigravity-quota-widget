@@ -1,0 +1,9 @@
+{
+  "command": "node",
+  "args": [
+    "main.mjs"
+  ],
+  "restart_policy": "always",
+  "display_name": "Quota Sidebar Widget Daemon",
+  "description": "Fetches weekly & 5h quota via agy usage --json and injects the sidebar widget above Settings."
+}

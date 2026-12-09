@@ -1,0 +1,16 @@
+{
+  "name": "antigravity-quota-widget",
+  "version": "1.0.0",
+  "description": "Lightweight Antigravity plugin that displays 5-hour and weekly model quota pools above the sidebar Settings button via agy usage.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "daemon": "node sidecars/daemon/main.mjs",
+    "install:plugin": "node scripts/install.mjs",
+    "uninstall:plugin": "node scripts/install.mjs --remove"
+  }
+}
